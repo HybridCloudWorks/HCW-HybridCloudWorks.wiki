@@ -18,6 +18,10 @@ repository archival.
   Firebase Admin service-account key, Kubernetes administrator certificate/key, Notion token and
   downstream secrets, Publer API key, and Firebase deployment token. Wiki values are redacted, but
   existing Git history still requires remediation.
+- [ ] Rotate and revoke the OpenAI and Anthropic API keys formerly tracked in
+  `frontend/platform/terraform/gcp-secrets/secrets.auto.tfvars`.
+- [ ] After credential rotation, plan a coordinated Git history rewrite for secret-bearing paths and
+  require all collaborators to re-clone. Do not force-push rewritten history without explicit approval.
 - [ ] Enable and verify default-branch protection and required status checks.
 - [ ] Confirm GitHub Wiki edit permissions match repository governance expectations.
 - [ ] Define owners and notification recipients for budgets and production incidents.
