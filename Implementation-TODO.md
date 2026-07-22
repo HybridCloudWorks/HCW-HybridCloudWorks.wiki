@@ -22,8 +22,11 @@ repository archival.
   `frontend/platform/terraform/gcp-secrets/secrets.auto.tfvars`.
 - [ ] After credential rotation, plan a coordinated Git history rewrite for secret-bearing paths and
   require all collaborators to re-clone. Do not force-push rewritten history without explicit approval.
-- [ ] Triage the 83 open Dependabot alerts reported on 2026-07-22, addressing the 3 critical and 25 high
-  severity alerts first; refresh the counts before each remediation batch.
+- [x] Remediate the 83 Dependabot alerts reported on 2026-07-22. Commit `dc4615f` reduced the live
+  GitHub alert count to three moderate findings with zero critical or high findings.
+- [ ] Monitor the three remaining upstream-blocked alerts: `@hono/node-server` and
+  `@opentelemetry/core` under Firebase CLI, and `uuid` under the legacy Firebase VPS agent. Do not
+  force incompatible transitive majors merely to suppress the audit.
 - [ ] Enable and verify default-branch protection and required status checks.
 - [ ] Confirm GitHub Wiki edit permissions match repository governance expectations.
 - [ ] Define owners and notification recipients for budgets and production incidents.
