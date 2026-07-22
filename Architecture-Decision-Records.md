@@ -61,6 +61,7 @@ Every ADR includes:
 | [0014](0014-storage-and-media) | Keep source media private in ZRS Blob Storage | Accepted | Protect and recover media economically |
 | [0015](0015-cost-governance) | Enforce a USD 150 monthly design ceiling | Accepted | Make cost an implementation constraint |
 | [0016](0016-reversible-migration) | Use reversible migration and explicit decommission gates | Accepted | Prevent premature data or rollback loss |
+| [0017](0017-repository-history-remediation) | Re-root the default branch after credential rotation | Accepted | Remove reachable secret-bearing Git history |
 
 ## Template
 

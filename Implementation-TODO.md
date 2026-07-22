@@ -14,14 +14,16 @@ repository archival.
 
 ## P0: Immediate security and governance
 
-- [ ] Verify rotation and revocation of every credential identified by the historical security audit:
-  Firebase Admin service-account key, Kubernetes administrator certificate/key, Notion token and
-  downstream secrets, Publer API key, and Firebase deployment token. Wiki values are redacted, but
-  existing Git history still requires remediation.
-- [ ] Rotate and revoke the OpenAI and Anthropic API keys formerly tracked in
-  `frontend/platform/terraform/gcp-secrets/secrets.auto.tfvars`.
-- [ ] After credential rotation, plan a coordinated Git history rewrite for secret-bearing paths and
-  require all collaborators to re-clone. Do not force-push rewritten history without explicit approval.
+- [x] Verify rotation and revocation of every credential identified by the historical security audit.
+  The owner confirmed completion on 2026-07-22 for the Firebase Admin service-account key,
+  Kubernetes administrator certificate/key, Notion token and downstream secrets, Publer API key, and
+  Firebase deployment token.
+- [x] Rotate and revoke the OpenAI and Anthropic API keys formerly tracked in
+  `frontend/platform/terraform/gcp-secrets/secrets.auto.tfvars`. The owner confirmed completion on
+  2026-07-22.
+- [x] Re-root the default branch after credential rotation and explicit owner approval. Remote `main`
+  now contains one parentless clean baseline commit; clones made before 2026-07-22 must be replaced.
+  See [ADR 0017](0017-repository-history-remediation).
 - [x] Remediate the 83 Dependabot alerts reported on 2026-07-22. Commit `dc4615f` reduced the live
   GitHub alert count to three moderate findings with zero critical or high findings.
 - [ ] Monitor the three remaining upstream-blocked alerts: `@hono/node-server` and
