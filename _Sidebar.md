@@ -7,10 +7,12 @@
 - [ADR register](Architecture-Decision-Records)
 - [Migration inventory](Migration-Inventory)
 - [Migration runbook](Migration-Runbook)
+- [Deployment runbook](Deployment-Runbook)
+- [IaC repository standard](IaC-Repository-Standard)
 - [Cost analysis](Cost-Analysis)
 - [Implementation plan](Implementation-Plan)
 
 ### Repository
 
-- [Source repository](https://github.com/saulpatinojr/HCW-HybridCloudWorks)
-- [Issues](https://github.com/saulpatinojr/HCW-HybridCloudWorks/issues)
+- [Source repository](https://github.com/HybridCloudWorks/HCW-HybridCloudWorks)
+- [Issues](https://github.com/HybridCloudWorks/HCW-HybridCloudWorks/issues)

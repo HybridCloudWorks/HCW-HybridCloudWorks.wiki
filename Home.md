@@ -14,6 +14,8 @@ tooling.
 - [Implementation plan](Implementation-Plan)
 - [Migration inventory](Migration-Inventory)
 - [Migration runbook](Migration-Runbook)
+- [Deployment runbook](Deployment-Runbook) — Terraform lifecycle: validate, plan, apply, verify, rollback, day-2, ALZ absorption
+- [IaC repository standard](IaC-Repository-Standard) — the baseline every HybridCloudWorks infrastructure repository conforms to
 - [Cost analysis](Cost-Analysis)
 
 ## Operating rules
