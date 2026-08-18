@@ -48,8 +48,8 @@ Every ADR includes:
 | [0001](0001-single-repository) | Consolidate HCW into one repository | Accepted | Prevent application/platform drift |
 | [0002](0002-cloudflare-edge) | Retain Cloudflare as the initial edge | Accepted | Preserve edge capability within budget |
 | [0003](0003-cosmos-serverless) | Start with Cosmos DB Serverless | Accepted | Match document workload and spiky demand |
-| [0004](0004-functions-boundaries) | Separate API, worker, and labs Function Apps | Accepted | Enforce trust and permission boundaries |
-| [0005](0005-github-terraform-delivery) | Use AVM Terraform and GitHub OIDC delivery | Accepted | Make infrastructure changes reviewable and credentialless |
+| [0004](0004-functions-boundaries) | Separate API, worker, and labs Function Apps | Superseded by 0019 | Enforce trust and permission boundaries |
+| [0005](0005-github-terraform-delivery) | Use AVM Terraform and GitHub OIDC delivery | Accepted; module clause superseded by 0020 | Make infrastructure changes reviewable and credentialless |
 | [0006](0006-admin-identity) | Use Entra ID for administrators only | Accepted | Protect administration without requiring public accounts |
 | [0007](0007-static-first-frontend) | Preserve static-first rendering on Static Web Apps | Accepted | Keep public content fast and backend-independent |
 | [0008](0008-selective-private-link) | Use selective Private Link | Accepted | Secure sensitive data while containing network cost |
@@ -57,11 +57,15 @@ Every ADR includes:
 | [0010](0010-observability) | Centralize bounded observability | Accepted | Make health and change outcomes measurable |
 | [0011](0011-single-region-recovery) | Use single-region, zone-aware recovery | Accepted | Balance reliability with the USD 150 ceiling |
 | [0012](0012-asynchronous-workflows) | Use queues and idempotent workers for side effects | Accepted | Make publishing and integrations retry-safe |
-| [0013](0013-ai-provider-strategy) | Use Azure OpenAI as a feature-gated default | Accepted | Remove the Vertex dependency without making AI critical path |
-| [0014](0014-storage-and-media) | Keep source media private in ZRS Blob Storage | Accepted | Protect and recover media economically |
+| [0013](0013-ai-provider-strategy) | Use Azure OpenAI as a feature-gated default | Accepted; provisioning gate ratified by 0018 | Remove the Vertex dependency without making AI critical path |
+| [0014](0014-storage-and-media) | Keep source media private in ZRS Blob Storage | Accepted; ZRS amended to LRS by 0018 | Protect and recover media economically |
 | [0015](0015-cost-governance) | Enforce a USD 150 monthly design ceiling | Accepted | Make cost an implementation constraint |
 | [0016](0016-reversible-migration) | Use reversible migration and explicit decommission gates | Accepted | Prevent premature data or rollback loss |
 | [0017](0017-repository-history-remediation) | Re-root the default branch after credential rotation | Accepted | Remove reachable secret-bearing Git history |
+| [0018](0018-as-built-plan-v02) | Supersede plan v0.1 with the as-built v0.2 plan | Accepted | Make the approved plan describe the real system; disposition every deviation |
+| [0019](0019-single-function-app) | One Function App execution boundary | Accepted | Ratify least-privilege-by-contract over process separation |
+| [0020](0020-native-terraform-root-module) | Flat native-provider Terraform root module (no AVM) | Accepted | Keep resource addresses stable on a live state |
+| [0021](0021-container-apps-ci-runner) | Container Apps self-hosted CI runner failover | Accepted | Keep delivery alive through GitHub-hosted runner outages |
 
 ## Template
 

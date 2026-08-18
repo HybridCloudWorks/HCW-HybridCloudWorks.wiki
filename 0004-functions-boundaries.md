@@ -1,6 +1,6 @@
 # ADR 0004: Separate API, worker, and labs Function Apps
 
-**Status:** Accepted
+**Status:** Superseded by [ADR 0019](0019-single-function-app) (2026-08-18)
 **Decision date:** 2026-07-22
 **Owners:** Workload owner and architecture owner
 
