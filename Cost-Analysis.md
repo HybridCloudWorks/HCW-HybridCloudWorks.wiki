@@ -118,3 +118,55 @@ After deployment:
    error, recovery, or security targets.
 
 No commitment purchase is appropriate until at least 30 days of stable production usage exists.
+
+## Free-tier disposition (2026-08-18)
+
+Reviewed the subscription's free-services meters against the as-built
+architecture (workload owner + validation session). Ruling principles: this
+platform already lives on **always-free consumption mechanics** (Functions
+scale-to-zero, Cosmos serverless idle-free, scale-to-zero ACA job, capped
+Log Analytics); **12-month free-tier meters are treated as traps**, not
+opportunities — they expire from the subscription's creation date and then
+bill full price.
+
+### Decisions
+
+| Item | Decision |
+| --- | --- |
+| Blob Hot LRS 5 GB + operations, egress 15 GB | Automatic billing discounts on the existing accounts; nothing to configure |
+| Cosmos free tier (25 GB + RU/s) | **Unusable by design** — applies only to provisioned-throughput accounts; ours is serverless (irreversible, ADR-0003/0018). Correctly shows "Not in use" forever |
+| Container Registry (12-month Standard) | **Rejected** — runner image stays on the owner's free Docker Hub account; ACR adds a month-13 cost (~$20/mo Standard) for a failover-only image. If the Docker Hub dependency ever needs removing, land on ACR Basic (~$5/mo), never the free-Standard-then-cliff path |
+| Service Bus Standard 750 h | **Rejected** for the pending async fabric — 12-month cliff to ~$10/mo; Storage Queues (ADR-0012's choice) cost pennies, never expire, and support managed identity |
+| VMs / SQL / MySQL / PostgreSQL / LB / VPN GW / Public IP meters | **Not applicable** — the architecture deliberately contains none of these; standing one up to harvest an expiring freebie needs an ADR and plants month-13 bill shock |
+| Key Vault Premium HSM ops, Media Services | Irrelevant (Standard-SKU vault; Media Services is retired) |
+
+### AI options for future features — the standing reference
+
+When the unimplemented AI RPCs get built, the cost choice per task is:
+**paid generative APIs** (Azure OpenAI — no free tier — or the third-party
+SaaS keys in Key Vault) versus **always-free F0 SKUs** of individual Azure
+AI services. F0 mechanics that make them safe under the USD 150 ceiling:
+
+- F0 is **always-free per service** (one F0 resource per service per
+  subscription), separate from the 12-month meters — it does not expire.
+- On quota exhaustion F0 **throttles (HTTP 429) instead of billing** —
+  overage cannot accrue (confirmed in Microsoft Learn for Language/Speech).
+- **Create the resource directly with SKU F0.** Resources provisioned
+  through Microsoft Foundry default to S0 and do not inherit free tiers.
+- F0 resources support managed identity / Entra auth — the keyless posture
+  (T-506) applies to them exactly as to OpenAI.
+
+| Task shape | Free option (F0, approximate monthly allowance) | When the paid API is the only option |
+| --- | --- | --- |
+| Translation | Translator F0 (~2M characters) | — |
+| Sentiment, key phrases, summarization, PII detection | Language F0 (~5K text records) | Long-form abstractive quality → LLM |
+| Image tagging, OCR, alt-text for media/covers | Vision F0 (~5K transactions, rate-limited) | Creative captions → LLM |
+| Moderating anonymous submissions | Content Safety F0 (text+image, 5 RPS) | — |
+| Document/receipt extraction | Document Intelligence F0 (~500 pages; 2 pages/4 MB per request; add-ons billable) | Complex layouts |
+| Speech-to-text / text-to-speech | Speech F0 (~5 audio hours / ~0.5M characters) | Real-time avatar/LLM-speech features are S0-only |
+| **Content drafting, scoring, image generation** | **No free Azure tier exists** | Azure OpenAI (gpt-4o / dall-e-3, deployed, keyless) or the SaaS keys |
+
+Allowances are the documented F0 shapes at the time of writing — confirm on
+the service's pricing page before building against one, and add any new
+cognitive account through the normal PR + plan review (it is a new resource:
+tags, ADR if architecturally material, F0 SKU stated in the diff).
