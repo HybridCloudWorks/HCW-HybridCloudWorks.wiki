@@ -1,88 +1,159 @@
-# HCW Migration and Cutover Runbook
+# Migration Runbook
 
-**Status:** Draft framework; commands and tenant-specific values are intentionally absent
+The operator sequence for moving the live site's data from Firebase onto the Azure platform, from
+"tooling merged" to "rehearsal verified on the scratch account". Each step names who runs it, what it
+produces, and what the evidence has to show before the next step starts.
 
-This runbook defines approval and evidence boundaries. It does not authorize Azure deployment, DNS
-changes, external API mutations, Firebase deletion, or repository archival.
+Decisions behind the steps — partition keys, dispositions, the public-repository rule, why the
+rehearsal uses a keyless account — live on [Phase-4-Data-Migration](Phase-4-Data-Migration).
+The phase-level picture is [Migration_Plan.md](../../Migration_Plan.md) §5.
 
-## Roles
+**Who:** **[CI]** a `Migrate data` workflow run · **[OP]** the operator at a terminal · **[OWN]** the
+owner, deciding.
 
-| Role | Responsibility |
-| --- | --- |
-| Workload owner | Accepts architecture, user impact, cost, cutover and decommission decisions |
-| Infrastructure operator | Reviews Terraform plan, state, RBAC and resource impact |
-| Application operator | Verifies frontend, API, worker, integrations and labs |
-| Incident lead | Owns go/no-go, rollback and communications during cutover |
+## Rules that apply to every step
 
-One person can hold multiple roles, but the production GitHub environment should prevent a change
-author from approving their own apply where repository plan/licensing permits.
+1. **Nothing here writes to production.** Every workflow mode is read-only against Firestore and
+   GCS. The two modes that write to Azure (`rehearse`, `storage-rehearse`) refuse `target=production`,
+   and the deploy identity holds no write role on production until `migration_writer_enabled` is
+   flipped in Terraform — two independent locks.
+2. **No artifact ever contains data.** The repository is public; job logs and artifacts are
+   world-readable. Only `*.summary.json` files (counts, container names, warning tallies) are
+   uploaded, with 1-day retention. Full reports stay on the runner. If a summary ever shows an `id`,
+   `sample` or `preview` key, stop and treat it as an incident.
+3. **No stored credentials.** Firestore/GCS through GCP Workload Identity Federation; Azure through
+   the `environment:data-migration` federated credential. There is no service-account key and no
+   `COSMOS_KEY`; the scripts refuse both if present.
+4. **One run at a time.** The workflow's concurrency group is `data-migration`, never cancelled
+   mid-run.
 
-## Pre-cutover entry criteria
+## The sequence
 
-- Architecture and infrastructure plan are approved.
-- Terraform and application validations are green.
-- Data/media full copy and incremental reconciliation are complete.
-- Admin authentication and authorization matrices pass.
-- Editorial, async, integration and labs acceptance gates pass.
-- Restore and artifact rollback exercises pass.
-- Cloudflare DNS, TLS, cache, WAF and origin settings are staged.
-- Current Firebase/GCP export is retained.
-- Azure burn-rate forecast remains below the USD 150 threshold.
-- Incident owner, approver and rollback decision time are recorded.
+### 1. [CI via PR] Tooling, infrastructure and docs land on `main`
 
-## Cutover sequence
+Gates: `iac-validate`, `scripts (migration)`, `functions`, `frontend`, repository policy.
+Evidence: the merged PR. Nothing in it creates Azure resources — `cosmos_scratch_enabled` and
+`storage_scratch_enabled` default to `false`.
 
-1. Announce change window and freeze nonessential editorial mutations.
-2. Record source counts, latest timestamps, deployment SHAs, DNS state and active secrets.
-3. Run final Firestore and Storage delta migration.
-4. Reconcile critical counts, content samples, media checksums and scheduled items.
-5. Deploy the approved immutable Azure application artifacts.
-6. Run Azure-origin smoke checks before changing public traffic.
-7. Obtain the final DNS approval.
-8. Change Cloudflare origins/records without deleting Firebase configuration.
-9. Verify certificates, redirects, cache headers, public routes and error pages.
-10. Verify Entra admin login, dashboard, queue, edit and read-only operations.
-11. Verify workers, queues, schedules, poison handling, alerts and labs health.
-12. Monitor error rate, latency, queue age, Cosmos RU/429, Functions execution and log ingestion.
-13. End the mutation freeze or initiate rollback.
+### 2. [OP, GCP] Read-only identity and the WIF binding
 
-## Immediate rollback triggers
+In the Firebase project, create a dedicated **read-only** service account — *not* Site-Main's deploy
+account — with `roles/datastore.viewer` and `roles/storage.objectViewer` on the one bucket. Bind
+`roles/iam.workloadIdentityUser` for
+`principalSet://…/attribute.repository/HybridCloudWorks/HCW-HybridCloudWorks` on the existing
+Workload Identity pool. If the provider's attribute condition pins `assertion.repository` to
+Site-Main, widen it to both repositories.
 
-- public route or certificate failure beyond the agreed window;
-- administrator lockout without a tested break-glass path;
-- data loss, invalid state transition or unreconciled writes;
-- repeated duplicate external side effects;
-- sustained API failure, queue growth or dependency timeouts;
-- unexpected privilege/public exposure;
-- unbounded AI, telemetry, Functions or Cosmos consumption;
-- inability to observe the system well enough to decide safely.
+Evidence: repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER` (the full provider resource name)
+and `GCP_SERVICE_ACCOUNT` (the email), set through
+[`scripts/set-github-variables.ps1`](../../scripts/set-github-variables.ps1) wave 1.
 
-## Rollback sequence
+### 3. [OP, GitHub] Environment and the remaining variables
 
-1. Stop or disable Azure workers that can create external side effects.
-2. Preserve logs, queue state, deployment IDs and failed operation records.
-3. Restore Cloudflare routing to the known-good Firebase origin.
-4. Re-enable the source mutation path if it was frozen.
-5. Reconcile Azure-only writes back to the agreed source of truth.
-6. Validate public and admin source behavior.
-7. Record the incident, root cause, data impact and prerequisites for another attempt.
+- Environment `data-migration` with a required reviewer. The name is an OIDC subject — exact.
+- `COSMOS_ENDPOINT` becomes a repository **variable** (it is a public URL); delete the secret of the
+  same name.
+- A read token for Site-Main: an org GitHub App with `contents: read` on Site-Main only
+  (`SITE_MAIN_APP_ID` variable + `SITE_MAIN_APP_PRIVATE_KEY` environment secret), or as a fallback a
+  fine-grained PAT as `SITE_MAIN_READ_TOKEN` with its 90-day expiry recorded in REVIEW §4.3.
 
-Do not destroy Azure resources during rollback. Preserve evidence and recoverable state until the
-owner approves cleanup.
+Evidence: `gh variable list` and `gh secret list --env data-migration` match REVIEW §4.2–4.4.
 
-## Stabilization exit criteria
+### 4. [OP, HCP Terraform] Create the scratch estate
 
-- no production client or worker depends on Firebase/GCP;
-- scheduled jobs have completed through at least one full operating cycle;
-- external integrations reconcile successfully;
-- backup/restore and application rollback remain usable;
-- actual Azure cost trajectory is accepted;
-- no critical/high-severity migration defect remains open;
-- the workload owner approves decommission planning.
+Set `cosmos_scratch_enabled = true` and `storage_scratch_enabled = true` in the `hcw-azure`
+workspace. The plan must show roughly 85 adds (resource group, Cosmos account, database, 72
+containers, role assignments, storage account, 6 containers) and **zero** destroys — nothing carrying
+`prevent_destroy` is touched. Apply, then re-run `set-github-variables.ps1` so wave 2 picks up
+`COSMOS_SCRATCH_ENDPOINT`, `STORAGE_SCRATCH_ACCOUNT` and `SCRATCH_RESOURCE_GROUP` from the outputs.
 
-## Decommission and archive
+Evidence: the TFC run link; `terraform output cosmos_scratch_endpoint` non-null.
 
-Decommissioning is a new change with its own plan and approval. It must inventory every Firebase/GCP
-resource, identity, secret, scheduler, storage bucket, data export, billing dependency and DNS record.
-Prefer disabling/revoking in recoverable stages before deletion. After the final evidence bundle is
-retained, tag and archive the old repository only with explicit owner approval.
+### 5. [CI] `mode=preflight`
+
+Read-only Firestore inventory. Produces `preflight-inventory.summary.json` — the first real document
+counts since 2026-07-30. Exit 2 means a collection exists in Firestore that the manifest does not
+name at all; the fix is a manifest entry (`migrate`, `regenerate`, `reseed`, `transient` or
+`probe`), never a workflow change. The ten `probe` entries are reported with their counts and do
+not fail the run — they are the input to step 8.
+
+### 6. [CI] `mode=inventory-gate`
+
+Site-Main's own `scripts/inventory-collections.mjs --diff` against our manifest, at a recorded
+Site-Main SHA. Produces `inventory-diff.summary.json` and the diff text (collection names only —
+safe to publish). Must pass before any import.
+
+### 7. [CI] `mode=export-dry-run`
+
+Exports every migrating collection to the runner's temp directory and discards it. Proves WIF end to
+end and the Firestore → Cosmos transform on real documents. `migration-export.summary.json` must
+show zero `id-collision` warnings; any other warning code is a tally to read, not a blocker.
+
+### 8. [OWN] Decide the probes
+
+From the step 5 and 7 numbers, decide each of the ten `probe` entries: content the site reads
+(→ `migrate`, which adds a container to the spec — a Terraform change) or residue (→ `transient`, or
+drop the entry). `azure_architectures` and `azure_frameworks` are the two most likely to be real;
+the five `social_*` collections and `users` the most likely to be empty. Same question for the
+`thumbnails/` storage prefix in step 10. Record the answers on the Phase-4 page.
+
+### 9. [CI] `mode=rehearse target=scratch` — repeat until clean
+
+Export → import `--dry-run` → import → verify, all on one runner. Produces
+`connectivity-probe.json`, `migration-import.summary.json`, `reconciliation.summary.json`. Done when
+`reconciliation.summary.json` shows `failed: 0` on every container.
+
+Expected first-run failures and what they mean:
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| probe: `cause: rbac` | role assignment still propagating (up to ~15 min after the apply) | wait, re-run |
+| probe: `cause: firewall` | runner not admitted — `cosmos_allow_azure_datacenter_ips` is off | it must be on for GitHub-hosted runners |
+| import: 429 tallies | serverless RU throttling | re-run with `--concurrency 2` (the script's retry usually absorbs it) |
+| verify: `missing` on one container | partial import after a 429 storm | re-run; import is idempotent (upsert) |
+
+### 10. [CI] `mode=storage-inventory` → [OWN] → [CI] `mode=storage-rehearse` ×2
+
+Inventory lists the GCS bucket by top-level prefix and exits 2 on any prefix the storage manifest
+does not name. Owner confirms `published-images/` (public in Firebase; `content` is **not** a public
+container here — a disclosure decision for the API, not the migration) and `thumbnails/`.
+Then copy + verify into scratch storage **twice**: the second run must report `unchanged == total`,
+which is the idempotency proof.
+
+### 11. [CI] `mode=verify target=production`
+
+Read-only on both sides. Expected: the probe reports **`cause: rbac`** (the identity reached Cosmos
+and was refused — proving the production lock), and the reconciliation shows zero documents on the
+Azure side. This is the last piece of evidence for the phase: production is still empty and still
+locked.
+
+### 12. [OWN] Sign-off
+
+Record on the Phase-4 page: the summary set from steps 5–11, the TFC run links, and the decision on
+the scratch data copy's lifetime — flip the variables off (destroys the copy), or keep it for the
+production dress rehearsal. Write the date either way.
+
+## After this runbook
+
+The production-import phase starts with a one-variable PR: `migration_writer_enabled = true`. It
+carries its own runbook: admin uid→oid remap, write-freeze and delta strategy, partition-key sign-off
+(the window closes on the first production import), `cp_sortDate` re-application, media-URL
+re-pointing, the Telegram webhook re-registration, and the regenerate jobs. None of that starts until
+step 12 is signed.
+
+## Local equivalents
+
+Every mode has a laptop form, keyless on both clouds:
+
+```text
+gcloud auth application-default login      # same viewer roles as the WIF identity
+az login                                   # an identity with the same Cosmos role on scratch
+cd scripts && npm ci
+node preflight-firestore-inventory.mjs
+node migrate-firestore-to-cosmos.mjs --export --out ./export
+COSMOS_ENDPOINT=https://cosmos-site-sbx-cus.documents.azure.com:443/ node migration-probe.mjs
+COSMOS_ENDPOINT=… node migrate-firestore-to-cosmos.mjs --import --from ./export --dry-run
+```
+
+`--show-samples` is available locally and refused in CI. The laptop's IP has to be in
+`cosmos_admin_ip_rules` for the Cosmos steps — one window admits both accounts.
