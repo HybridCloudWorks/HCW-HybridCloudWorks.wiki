@@ -1,20 +1,20 @@
 ## HCW Wiki
 
 - [Home](Home)
-- [Implementation TODO](Implementation-TODO)
-- [Architecture](Architecture)
-- [Well-Architected assessment](Well-Architected-Assessment)
-- [ADR register](Architecture-Decision-Records)
-- [Migration inventory](Migration-Inventory)
-- [Migration runbook](Migration-Runbook)
-- [Cutover runbook](Cutover-Runbook)
+- [Architecture decision records](Architecture-Decision-Records)
 - [Deployment runbook](Deployment-Runbook)
 - [IaC repository standard](IaC-Repository-Standard)
 - [Naming convention](Naming-Convention)
 - [Variables and secrets](Variables-And-Secrets)
 - [Resource validation report](Resource-Validation-Report)
 - [Cost analysis](Cost-Analysis)
-- [Implementation plan](Implementation-Plan)
+
+### Historical
+
+- [Architecture plan](0018-as-built-plan-v02)
+- [Migration runbook](Migration-Runbook)
+- [Cutover runbook](Cutover-Runbook)
+- [Phase 4 data migration](Phase-4-Data-Migration)
 
 ### Repository
 
